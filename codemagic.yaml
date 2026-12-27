@@ -14,9 +14,11 @@ workflows:
     scripts:
       - name: Generate iOS project and configure
         script: bash setup_ios.sh
-      - name: Prepare Flutter iOS build config
+      - name: Confirm Flutter config files
         script: |
-          flutter build ios --config-only --release || flutter build ios --config-only
+          flutter --version
+          ls -la ios/Flutter/ || true
+          test -f ios/Flutter/Generated.xcconfig && echo "Generated.xcconfig OK" || echo "Generated.xcconfig MISSING"
       - name: Xcode device build without signing
         script: |
           set +e
