@@ -14,54 +14,59 @@ workflows:
     scripts:
       - name: Generate iOS project and configure
         script: bash setup_ios.sh
-      - name: Build unsigned iOS app
+      - name: Prepare Flutter iOS build config
+        script: |
+          flutter build ios --config-only --release || flutter build ios --config-only
+      - name: Xcode device build without signing
         script: |
           set +e
-          APP="build/ios/iphoneos/Runner.app"
-          echo "=== flutter build ios release (no codesign) ==="
-          flutter build ios --release --no-codesign
+          DD="$CM_BUILD_DIR/build/dd"
+          mkdir -p output
+          cd ios
+          xcodebuild \
+            -workspace Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$DD" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
           RC=$?
-          echo "release flutter exit code: $RC"
-          if [ ! -d "$APP" ]; then
-            echo "Runner.app missing after release; fallback to debug no-codesign"
-            flutter build ios --debug --no-codesign
-            RC=$?
-            echo "debug flutter exit code: $RC"
+          cd ..
+          echo "xcodebuild exit=$RC"
+
+          APP=$(find "$DD/Build/Products" -maxdepth 2 -name Runner.app -type d 2>/dev/null | grep -v iphonesimulator | head -1)
+          if [ -z "$APP" ]; then
+            APP=$(find "$CM_BUILD_DIR" "$HOME/Library/Developer/Xcode/DerivedData" -name Runner.app -type d 2>/dev/null | grep -Ei 'iphoneos' | grep -v iphonesimulator | head -1)
           fi
-          echo "=== iphoneos products ==="
-          ls -la build/ios/iphoneos/ || true
-          if [ -d "$APP" ]; then
-            echo "APP_SIZE=$(du -sh "$APP" | cut -f1)"
-            ls "$APP" | head -40 || true
-            echo "=== Frameworks ==="
-            ls "$APP/Frameworks" 2>/dev/null | head -60 || true
-            # Flutter's post-build team/signing check may exit nonzero even when
-            # Xcode produced a complete Runner.app; packaging only needs the bundle.
-            exit 0
-          fi
-          echo "::error::Runner.app was not produced" >&2
-          exit 1
-      - name: Package IPA into Payload
-        script: |
-          set -e
-          APP="build/ios/iphoneos/Runner.app"
-          if [ ! -d "$APP" ]; then
-            echo "::error::Runner.app not found" >&2
+          echo "APP=$APP"
+
+          if [ -z "$APP" ] || [ ! -d "$APP" ]; then
+            echo "::error::No device Runner.app produced"
+            find "$DD" -name 'Runner.app' -type d 2>/dev/null | head -20
             exit 1
           fi
-          rm -rf Payload
-          mkdir Payload
-          cp -R "$APP" Payload/
-          # -y preserves framework symlinks inside the .app bundle
-          zip -q -r -y food-calorie-ios-unsigned.ipa Payload
-          rm -rf Payload
-          ls -lh food-calorie-ios-unsigned.ipa
+
+          echo "APP_SIZE=$(du -sh "$APP" | cut -f1)"
+          ls "$APP" | head -30
+          mkdir -p output/Payload
+          cp -R "$APP" output/Payload/
+          cp -R "$APP" output/Runner.app
+          (cd output && zip -q -r -y food-calorie-ios-unsigned.ipa Payload)
+          rm -rf output/Payload
+          ls -lh output/food-calorie-ios-unsigned.ipa
+          exit 0
     artifacts:
-      - food-calorie-ios-unsigned.ipa
-      - build/ios/iphoneos/Runner.app
-      - /tmp/xcodebuild_logs/*.log
-    # Only auto-build on tags; normal pushes won't consume minutes.
-    # Use "Start new build" in the Codemagic UI for branch builds.
+      - output/*.ipa
+      - output/Runner.app
+    # API-started builds ignore this; keeps push events from consuming minutes.
     triggering:
       events:
         - tag
