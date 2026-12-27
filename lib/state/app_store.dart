@@ -503,12 +503,11 @@ class AppStore extends ChangeNotifier {
 
   /// 选择并解析备份文件，返回原始 JSON；用户取消返回 null。
   Future<Map<String, dynamic>?> pickBackupFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['json'],
-      withData: false,
     );
-    final path = result?.files.single.path;
+    final path = file?.path;
     if (path == null) return null;
     final text = await File(path).readAsString();
     final decoded = jsonDecode(text);
