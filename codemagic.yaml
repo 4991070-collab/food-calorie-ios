@@ -50,9 +50,9 @@ workflows:
           fi
           echo "APP=$APP"
 
-          if [ -z "$APP" ] || [ ! -d "$APP" ]; then
-            echo "::error::No device Runner.app produced"
-            find "$DD" -name 'Runner.app' -type d 2>/dev/null | head -20
+          if [ "$RC" != "0" ] || [ -z "$APP" ] || [ ! -f "$APP/Runner" ]; then
+            echo "::error::Build failed (xcodebuild rc=$RC) or Runner binary missing: APP=$APP"
+            find "$DD/Build/Products" -maxdepth 3 -type f -name Runner 2>/dev/null | head
             exit 1
           fi
 
