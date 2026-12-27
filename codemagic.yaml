@@ -1,0 +1,42 @@
+workflows:
+  ios-unsigned:
+    name: iOS Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/Library/Caches/CocoaPods
+    scripts:
+      - name: Generate iOS project and configure
+        script: bash setup_ios.sh
+      - name: Build unsigned iOS app
+        script: flutter build ios --release --no-codesign
+      - name: Package IPA into Payload
+        script: |
+          set -e
+          APP="build/ios/iphoneos/Runner.app"
+          if [ ! -d "$APP" ]; then
+            echo "::error::Runner.app not found" >&2
+            exit 1
+          fi
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/
+          # -y preserves framework symlinks inside the .app bundle
+          zip -q -r -y food-calorie-ios-unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh food-calorie-ios-unsigned.ipa
+    artifacts:
+      - food-calorie-ios-unsigned.ipa
+      - build/ios/iphoneos/Runner.app
+      - /tmp/xcodebuild_logs/*.log
+    # Only auto-build on tags; normal pushes won't consume minutes.
+    # Use "Start new build" in the Codemagic UI for branch builds.
+    triggering:
+      events:
+        - tag
