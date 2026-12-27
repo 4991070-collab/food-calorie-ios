@@ -1,0 +1,72 @@
+name: build-ios
+
+# 推送到 main/master，或在 Actions 页面手动点 “Run workflow” 时触发。
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  ios-build:
+    name: Build iOS (no code signing)
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Show tool versions
+        run: |
+          flutter --version
+          xcodebuild -version
+          ruby --version
+
+      # 仓库不提交 ios/ 平台壳，这里在云端生成，并设置 iOS 17、权限文案、应用名。
+      - name: Generate iOS platform folder and configure
+        run: bash setup_ios.sh
+
+      - name: Build iOS release without signing
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          set -e
+          APP="build/ios/iphoneos/Runner.app"
+          if [ ! -d "$APP" ]; then
+            echo "::error::未找到 $APP，构建可能失败"
+            exit 1
+          fi
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -q -r food-calorie-ios-unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh food-calorie-ios-unsigned.ipa
+
+      - name: Upload IPA as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: food-calorie-ios-unsigned-ipa
+          path: food-calorie-ios-unsigned.ipa
+          retention-days: 30
+
+      - name: Upload Runner.app as artifact (optional)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Runner-app
+          path: build/ios/iphoneos/Runner.app
+          retention-days: 7
+          if-no-files-found: ignore
