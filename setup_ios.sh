@@ -1,23 +1,24 @@
 #!/bin/bash
-# 在 macOS 上执行：为源码补齐 iOS 平台工程，并设置 iOS 17.0、相机/相册/健康权限。
-# 用法：
-#   cd food-calorie-ios
-#   bash setup_ios.sh
+# 在 macOS 上执行：为源码补齐 iOS 平台工程，并设置 iOS 17.0、权限文案、应用名，安装 Pods。
+# 用法：cd food-calorie-ios && bash setup_ios.sh
 set -e
 
-echo "==> 1/4 生成 iOS 平台目录（若已存在则跳过）"
-if [ ! -d "ios" ]; then
+echo "==> 1/4 生成 iOS 平台目录（CocoaPods 模式）"
+# Flutter 3.50 起默认启用 Swift Package Manager（模板里没有 Podfile）。
+# 为兼容全部插件并使用成熟的 CocoaPods 集成，显式关闭 SPM。
+flutter config --no-enable-swift-package-manager || true
+if [ ! -f "ios/Podfile" ]; then
   flutter create --platforms=ios --org com.personal --project-name food_calorie_app .
 else
-  echo "ios/ 已存在，跳过 flutter create"
+  echo "ios/Podfile 已存在，跳过 flutter create"
 fi
 
 echo "==> 2/4 设置最低系统版本为 iOS 17.0"
 PODFILE="ios/Podfile"
 if [ -f "$PODFILE" ]; then
-  # 替换被注释的 platform 行；若没有则在顶部插入
-  if grep -q "platform :ios" "$PODFILE"; then
-    sed -i '' -E "s/#?\s*platform :ios, '[0-9.]+'/platform :ios, '17.0'/" "$PODFILE"
+  # 匹配被注释或未注释的 platform 行；用 perl 避免 macOS BSD sed 对 \s 支持不一致。
+  if grep -qE "platform[[:space:]]*:[[:space:]]*ios" "$PODFILE"; then
+    perl -i -pe "s{^\s*#?\s*platform\s*:\s*ios\s*,\s*'[0-9.]+'}{platform :ios, '17.0'}" "$PODFILE"
   else
     printf "platform :ios, '17.0'\n\n" | cat - "$PODFILE" > "$PODFILE.tmp" && mv "$PODFILE.tmp" "$PODFILE"
   fi
@@ -25,7 +26,7 @@ fi
 
 PBXPROJ="ios/Runner.xcodeproj/project.pbxproj"
 if [ -f "$PBXPROJ" ]; then
-  sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 17.0;/g' "$PBXPROJ"
+  perl -i -pe "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 17.0;/g" "$PBXPROJ"
 fi
 
 echo "==> 3/4 写入相机、相册、健康权限说明与主屏幕名称"
@@ -51,21 +52,13 @@ fi
 
 echo "==> 4/4 拉取依赖并安装 Pods"
 flutter pub get
-( cd ios && pod install ) || echo "pod install 未成功，可稍后手动执行：cd ios && pod install"
+( cd ios && pod install )
 
 echo ""
 echo "================================================================"
-echo "基础配置完成。还需手动开启 HealthKit 能力（否则无法写入健康）："
-echo "  1. 用 Xcode 打开 ios/Runner.xcworkspace"
-echo "  2. 左侧点 Runner 项目 → TARGETS Runner → Signing & Capabilities"
-echo "  3. 点左上角 + Capability，搜索 HealthKit 并双击添加"
-echo "  4. 选择你的 Apple ID 团队后，回到终端执行 flutter run"
-echo ""
-echo "若添加 HealthKit 时提示 provisioning profile / entitlement 错误，"
-echo "说明当前免费账号可能不支持该能力，需付费 Apple Developer 账号。"
+echo "基础配置完成。HealthKit 能力说明："
+echo "  未签名 CI 构建不需要 entitlement 即可编译出 .app；"
+echo "  但若要真机使用“同步到苹果健康”，需用 Xcode 打开"
+echo "  ios/Runner.xcworkspace，在 Signing & Capabilities 中添加"
+echo "  HealthKit，并使用你的 Apple ID 团队签名后安装。"
 echo "================================================================"
-echo ""
-echo "运行："
-echo "  flutter run            # 数据线连接 iPhone 后安装运行"
-echo "或："
-echo "  flutter build ipa      # 构建安装包（发布需付费开发者账号）"

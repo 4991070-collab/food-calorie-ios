@@ -517,7 +517,7 @@ class AppStore extends ChangeNotifier {
   }
 
   /// 校验通过后合并导入
-  BackupMerge applyImport(Map<String, dynamic> backupObj) {
+  backup.BackupMerge applyImport(Map<String, dynamic> backupObj) {
     final merged = backup.mergeBackup(
       currentMeals: history.map((e) => e.toJson()).toList(),
       currentFoods: customFoods.map((e) => e.toJson()).toList(),

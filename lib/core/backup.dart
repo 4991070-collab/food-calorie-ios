@@ -164,10 +164,10 @@ BackupMerge mergeBackup({
   final meals = mergeById(currentMeals, incomingMeals);
   final foods = mergeById(currentFoods, incomingFoods);
 
-  final backupGoal = data['dailyGoal'] is num ? (data['dailyGoal'] as num).toDouble() : 0;
-  final dailyGoal = backupGoal > 0
+  final backupGoal = data['dailyGoal'] is num ? (data['dailyGoal'] as num).toDouble() : 0.0;
+  final dailyGoal = (backupGoal > 0
       ? backupGoal
-      : (currentGoal > 0 ? currentGoal : kDefaultGoal);
+      : (currentGoal > 0 ? currentGoal : kDefaultGoal)).toDouble();
 
   return BackupMerge(
     mealHistory: meals.list,

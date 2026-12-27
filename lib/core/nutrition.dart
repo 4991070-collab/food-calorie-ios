@@ -328,20 +328,23 @@ class DayGroup {
 
 List<DayGroup> groupByDay(List<MealRecord> records) {
   final sorted = [...records]..sort((a, b) => b.time.compareTo(a.time));
-  final map = <String, DayGroup>{};
+  final mealsByDay = <String, List<MealRecord>>{};
+  final totalsByDay = <String, Nutrition>{};
   for (final r in sorted) {
     final key = dayKey(r.time);
-    final g = map.putIfAbsent(
-      key,
-      () => DayGroup(key: key, label: dayLabel(key), total: Nutrition.zero, meals: []),
-    );
-    g.meals.add(r);
-    g.total = g.total + r.totals;
+    mealsByDay.putIfAbsent(key, () => <MealRecord>[]).add(r);
+    totalsByDay[key] = (totalsByDay[key] ?? Nutrition.zero) + r.totals;
   }
-  for (final g in map.values) {
-    g.total = sumNutrition([g.total]);
+  final groups = <DayGroup>[];
+  for (final key in mealsByDay.keys) {
+    groups.add(DayGroup(
+      key: key,
+      label: dayLabel(key),
+      total: sumNutrition([totalsByDay[key]!]),
+      meals: mealsByDay[key]!,
+    ));
   }
-  return map.values.toList();
+  return groups;
 }
 
 List<String> lastNDays(int n) {

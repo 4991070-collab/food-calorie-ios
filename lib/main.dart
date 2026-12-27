@@ -79,7 +79,6 @@ class _MainShellState extends State<MainShell> {
         onDestinationSelected: (i) => setState(() => index = i),
         backgroundColor: Colors.white,
         indicatorColor: kPrimaryLight,
-        selectedItemColor: kPrimary,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: '计算'),
           NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: '统计'),
